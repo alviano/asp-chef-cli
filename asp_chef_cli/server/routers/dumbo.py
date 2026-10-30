@@ -135,7 +135,8 @@ async def _(json):
         cwd="../SDL",
     )
     return {
-        "program": result,
+        # check_output returns bytes; FastAPI would otherwise JSON-encode them as base64
+        "program": result.decode() if isinstance(result, (bytes, bytearray)) else result,
     }
 
 
