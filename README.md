@@ -2,6 +2,12 @@
 
 A simple CLI to run ASP Chef, in headed or headless mode.
 
+> **Just running recipes?** The npm package [`asp-chef`](https://www.npmjs.com/package/asp-chef) does it without a browser (it needs Node 22 or later):
+> ```bash
+> $ npx asp-chef '<recipe URL>'
+> ```
+> Use this Python package to run recipes in a browser (e.g., for operations that are not available in Node), or for the server of `@dumbo/*` operations.
+
 ## Install
 
 The suggested way is via pip:
