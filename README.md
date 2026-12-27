@@ -73,6 +73,12 @@ By default, it uses port `8000` (a different port can be specified using `--port
 
 For development, add the `--reload` flag so that the server is updated when the Python code of the CLI is changed. 
 
+Only the pages of ASP Chef can use the server: `https://asp-chef.alviano.net`, and `http://localhost:5188` for development.
+The requests of any other page are refused, and the server says how to allow it. For example, for a copy of ASP Chef on another port:
+```bash
+$ python -m asp_chef_cli server --allow-origin http://localhost:5200
+```
+
 The Docker version must specify port mapping, for example:
 ```bash
 $ sudo docker run -p 8000:8000 malvi/asp-chef-cli server --host 0.0.0.0
