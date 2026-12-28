@@ -1,18 +1,21 @@
 [tool.poetry]
 name = "asp-chef-cli"
-version = "0.5.7"
+version = "0.5.8"
 description = "A simple CLI to run ASP Chef recipes"
 authors = ["Mario Alviano <mario.alviano@gmail.com>"]
 readme = "README.md"
 
 [tool.poetry.dependencies]
 python = ">=3.13,<4.0"
-pytest-playwright = "^0.7.2"
-dumbo-asp = "^0.4.2"
-uvicorn = "^0.40.0"
-fastapi = "^0.129.0"
+pytest-playwright = "^0.10.0"
+dumbo-asp = "^0.28.0"
+dumbo-utils = ">=0.7.0,<0.8.0"
+typer = ">=0.30.1,<1.0"
+playwright = "^1.66.1"
+uvicorn = ">=0.58.0,<1.0"
+fastapi = ">=0.169.1,<1.0"
 opa-python = "^0.0.9"
-httpx = "^0.28.1"
+httpx = "^0.29.0"
 
 
 [build-system]
