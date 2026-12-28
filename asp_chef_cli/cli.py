@@ -11,6 +11,8 @@ from dumbo_utils.url import compress_object_for_url
 from dumbo_utils.validation import validate
 from playwright.sync_api import sync_playwright, Playwright, Error
 
+from asp_chef_cli.server.origins import ENVIRONMENT_VARIABLE, parse_origin
+
 
 class Browser(str, Enum):
     CHROMIUM = "chromium"
@@ -178,9 +180,18 @@ def command_server(
                                     help="Reload server if source code changes (for development)"),
         ollama_port: int = typer.Option(11434, "--ollama-port",
                                         help="Port where Ollama is listening (for Ollama integration)"),
+        allow_origin: Optional[list[str]] = typer.Option(None, "--allow-origin",
+                                                         help="Address of another web page that can use the server, "
+                                                              "e.g. http://localhost:5200 (can be repeated)"),
 ) -> None:
     """
     Run a server for @dumbo/* operations.
     """
+    try:
+        origins = [parse_origin(origin) for origin in allow_origin or []]
+    except ValueError as error:
+        raise typer.BadParameter(str(error), param_hint="--allow-origin")
+    if origins:
+        os.environ[ENVIRONMENT_VARIABLE] = " ".join([*os.getenv(ENVIRONMENT_VARIABLE, "").split(), *origins])
     os.environ["ASP_CHEF_CLI__OLLAMA_URL"] = f"http://127.0.0.1:{ollama_port}"
     uvicorn.run("asp_chef_cli.server.main:app", host=host, port=port, reload=reload)
