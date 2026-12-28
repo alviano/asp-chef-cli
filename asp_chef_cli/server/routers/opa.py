@@ -65,4 +65,4 @@ async def evaluate_opa_policy(json):
             in result_lookup_keys
         ]
 
-    return {"result": str(final_result)}
+    return {"result": json_module.dumps(final_result, ensure_ascii=False)}

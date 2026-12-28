@@ -129,15 +129,42 @@ async def _(json):
 async def _(json):
     program = json["program"]
     minizinc = json["minizinc"]
-    result = subprocess.check_output(
+    process = subprocess.run(
         ["./run.sh", "minizinc" if minizinc else "asp"],
         input=program.encode(),
+        capture_output=True,
         cwd="../SDL",
     )
+    result = process.stdout.decode()
+    if process.returncode != 0:
+        raise ValueError(f"SDL failed (exit code {process.returncode}): {(process.stderr.decode() or result).strip()}")
+    # the compiler prints its errors in place of the translation, and its exit code is 0
+    error = re.search(r"^(Parsing|Unexpected) error: ", result, re.MULTILINE)
+    if error:
+        raise ValueError(result[error.start():].split("\nTraceback (most recent call last)")[0].strip())
     return {
-        # check_output returns bytes; FastAPI would otherwise JSON-encode them as base64
-        "program": result.decode() if isinstance(result, (bytes, bytearray)) else result,
+        "program": result,
     }
+
+
+def solver_path(name: str, path: str | None) -> str:
+    if path is None:
+        raise ValueError(f"{name} is not installed on the server")
+    return path
+
+
+def check_solver_exit(name: str, returncode: int, out: bytes, err: bytes) -> None:
+    """Without this check, a solver that cannot start would be a program without models."""
+    # as clingo: 10 is satisfiable, 20 unsatisfiable, 30 all the models; 124 is given by timeout
+    if returncode not in (0, 10, 20, 30, 124):
+        message, *traceback = strip_ansi_codes(err.decode() or out.decode()).split("Traceback (most recent call last):")
+        message = message.strip()
+        if traceback and not message:   # what the exception says, without where it is in the code of the solver
+            lines = [line for line in traceback[-1].splitlines() if line and not line.startswith((" ", "["))]
+            message = lines[-1] if lines else ""
+        if returncode in (126, 127):    # of timeout: the command cannot be executed
+            raise ValueError(f"{name} cannot start on the server: try its command in a terminal ({message})")
+        raise ValueError(f"{name} failed (exit code {returncode}){': ' + message if message else ''}")
 
 
 pyqasp_process: Final[Dict[str, Optional[subprocess.Popen]]] = defaultdict(lambda: None)
@@ -167,12 +194,13 @@ async def _(json):
     #       ["--ro-bind", pyqasp_path, "/bin/pyqasp"] +\
     #       ["--bind", "/", "/"] +\
     #       ["/bin/timeout", str(timeout), "/bin/pyqasp", "/dev/stdin", *options]
-    cmd = ["/bin/timeout", str(timeout), pyqasp_path, "/dev/stdin"]
+    cmd = ["/bin/timeout", str(timeout), solver_path("PyQASP", pyqasp_path), "/dev/stdin"]
     if enumerate:
         cmd.append("--enumerate")
     pyqasp_process[uuid] = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out, err = pyqasp_process[uuid].communicate(program.encode())
-    timeout_reached: Final = pyqasp_process[uuid].returncode == 124
+    returncode: Final = pyqasp_process[uuid].returncode
+    timeout_reached: Final = returncode == 124
     pyqasp_process[uuid] = None
 
     # report errors
@@ -180,6 +208,7 @@ async def _(json):
     lines = output.split('\n')
     if any(line.startswith("Error") for line in lines):
         raise ValueError(output)
+    check_solver_exit("PyQASP", returncode, out, err)
     if timeout_reached:
         lines = [line for line in lines if not line.startswith("Sig term")]
 
@@ -213,12 +242,13 @@ async def _(json):
 
     casper_terminate(uuid)
 
-    cmd = ["/bin/timeout", str(timeout), casper_path, "--problem", "/dev/stdin", "--json"]
+    cmd = ["/bin/timeout", str(timeout), solver_path("Casper", casper_path), "--problem", "/dev/stdin", "--json"]
     if enumerate:
         cmd.append("-n0")
     casper_process[uuid] = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out, err = casper_process[uuid].communicate(program.encode())
-    timeout_reached: Final = casper_process[uuid].returncode == 124
+    returncode: Final = casper_process[uuid].returncode
+    timeout_reached: Final = returncode == 124
     casper_process[uuid] = None
     
     # report errors
@@ -226,6 +256,7 @@ async def _(json):
     lines = output.split('\n')
     if any(line.startswith("Error") for line in lines):
         raise ValueError(output)
+    check_solver_exit("Casper", returncode, out, err)
     if timeout_reached:
         lines = [line for line in lines if not line.startswith("Sig term")]
 
